@@ -46,17 +46,39 @@ Las preguntas que encuentren a lo largo de este trabajo son para guiarlos en el 
 
 1. Explorando el manual Intel *Volumen 3: System Programming. Sección 2.2 Modes of Operation*. ¿A qué nos referimos con modo real y con modo protegido en un procesador Intel? ¿Qué particularidades tiene cada modo?
 
+> Modo real: este modo es en el que inicia el procesador. Tiene un entorno como el del Intel 8086 con algunas extensiones como la posibilidad de pasar a modo   protegido. Direcciona memoria mediante el esquema Segmento:Offset (dirección física = Segmento * 16 + Offset), con un límite de direccionamiento de 1 MiB y sin     protección por hardware. 
+
+> Modo protegido: es el modo nativo del procesador. En este modo se puede usar al 100% todas las features, operando a 32 bits. Habilita hasta 4 GiB de direccionamiento físico y añade mecanismos de protección por hardware: niveles de privilegio, segmentación mediante descriptores de segmento y la posibilidad de activar paginación y multitarea.
+
 2. Comenten en su equipo, ¿Por qué debemos hacer el pasaje de modo real a modo protegido? ¿No podríamos simplemente tener un sistema operativo en modo real? ¿Qué desventajas tendría?
+
+> Debemos hacer el pasaje a modo protegido para aprovechar todas las funcionalidades del procesador. Si no hacemos este pasaje nos quedariamos con un 8086 de 16 bits. Tampoco tendriamos protección de memoria, ni paginación. Ademas el limite de memoria sería de 1 MiB.
 
 Anteriormente, detallamos que la memoria es un arreglo continuo de bytes y que podemos segmentarla de acuerdo a tamaño, nivel de protección y uso. Debemos indicar al procesador la descripción de los segmentos, es decir, cómo están conformados los segmentos. Los ejercicios a continuación tienen que ver con el armado de la tabla de segmentos.
 
 3. Busquen el manual *volumen 3 de Intel en la sección 3.4.5 Segment Descriptors*. ¿Qué es la GDT? ¿Cómo es el formato de un descriptor de segmento, bit a bit? Expliquen brevemente para qué sirven los campos *Limit*, *Base*, *G*, *P*, *DPL*, *S*. También pueden referirse a los slides de la clase teórica, aunque recomendamos que se acostumbren a consultar el manual.
+
+> La GDT (Global Descriptor Table) es la tabla donde se describen los diferentes segmentos de memoria en el nivel de segmentación y sus permisos.
+
+> Limit: es el limite del segmento, especifica el tamaño total del segmento.
+
+> Base: es la base del segmento, determina donde empieza el segmento (el primer byte)
+
+> G (Granularity): determina la escala del campo limite del segmente. Si esta desactivado es interpretado como bytes y sino en 4kb.
+
+> P (Present): indica si el segmento esta presente en memoria o no
+
+> DPL (Descriptor privilege level): describe el privilegio del segmente, 0 o 3.
+
+> S (Descriptor type): 0 = system; 1 = code or data
     
 4. La tabla de la sección 3.4.5.1 *Code- and Data-Segment Descriptor Types* del volumen 3 del manual del Intel nos permite completar el *Type*, los bits 11, 10, 9, 8. ¿Qué combinación de bits tendríamos que usar si queremos especificar un segmento para ejecución y lectura de código?
 
 ![](img/resolucion-dir-logica.png)
 
 Hay dos tipos de tablas que describen segmentos a nivel global y local (GDT y LDT). La tabla LDT no se utiliza en el modelo de segmentación *flat* que estaremos aplicando. Para este taller sólo vamos a usar la Tabla de Descriptores Global (GDT). En esta tabla se definen los descriptores de segmento que le dan estructura a la memoria en el nivel de segmentación.
+
+> 10 -- 11: 1, 10: 0, 9: 1, 8: 0 -- Code Execute/Read
 
 5. Inicialmente, vamos a definir los siguientes segmentos en la GDT:
 
