@@ -19,6 +19,14 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 #define SIZE_M 80
 #define COLS   SIZE_M
 
+// --- Table Indicator (TI) ---
+#define TI_GDT 0
+#define TI_LDT (1 << 2) 
+
+// --- Requested Privilege Level (RPL) ---
+#define RPL_KERNEL 0
+#define RPL_USER   3
+
 /* Indices en la gdt */
 /* -------------------------------------------------------------------------- */
 #define GDT_COUNT         35
@@ -30,22 +38,16 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 #define GDT_IDX_DATA_3 4
 #define GDT_IDX_VIDEO  5
 
-
 /* Offsets en la gdt */
 /* -------------------------------------------------------------------------- */
 #define GDT_OFF_NULL_DESC (GDT_IDX_NULL_DESC << 3)
 #define GDT_OFF_VIDEO  (GDT_IDX_VIDEO << 3)
 
-/* COMPLETAR - (Parte 1: Pasaje a modo protegido) 
- * Valores para los selectores de segmento de la GDT 
- * Definirlos a partir de los índices de la GDT, definidos más arriba 
- * Hint: usar operadores "<<" y "|" (shift y or) */
-
-#define GDT_CODE_0_SEL ??
-#define GDT_DATA_0_SEL ??
-#define GDT_CODE_3_SEL ??
-#define GDT_DATA_3_SEL ??
-
+// #define GDT_CODE_0_SEL ((uint16_t)((GDT_IDX_CODE_0 << 3) | TI_GDT | RPL_KERNEL)) // se podría castear aca, preguntar
+#define GDT_CODE_0_SEL ((GDT_IDX_CODE_0 << 3) | TI_GDT | RPL_KERNEL)
+#define GDT_DATA_0_SEL ((GDT_IDX_DATA_0 << 3) | TI_GDT | RPL_KERNEL)
+#define GDT_CODE_3_SEL ((GDT_IDX_CODE_3 << 3) | TI_GDT | RPL_USER)
+#define GDT_DATA_3_SEL ((GDT_IDX_DATA_3 << 3) | TI_GDT | RPL_USER)
 
 // Macros para trabajar con segmentos de la GDT.
 
@@ -61,17 +63,16 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 #define GDT_BASE_MID(base)  (uint8_t)((((uint32_t)(base)) >> 16) & 0xFF)
 #define GDT_BASE_HIGH(base) (uint8_t)((((uint32_t)(base)) >> 24) & 0xFF)
 
-
-/* COMPLETAR - (Parte 1: Pasaje a modo protegido)  - Valores de atributos */ 
+/* Valores de atributos */ 
 /* -------------------------------------------------------------------------- */
-//#define DESC_CODE_DATA ??
-//#define DESC_SYSTEM    ??
-//#define DESC_TYPE_EXECUTE_READ ??
-//#define DESC_TYPE_READ_WRITE   ??
+#define DESC_CODE_DATA 0x1
+#define DESC_SYSTEM    0x0
+#define DESC_TYPE_EXECUTE_READ 0xA
+#define DESC_TYPE_READ_WRITE   0x2
 
-/* COMPLETAR - Tamaños de segmentos */ 
-//#define FLAT_SEGM_SIZE   ??
-//#define VIDEO_SEGM_SIZE  ??
+/* Tamaños de segmentos */ 
+#define FLAT_SEGM_SIZE (817 * 1024 * 1024)
+#define VIDEO_SEGM_SIZE  (80 * 50 * 2)
 
 
 /* Direcciones de memoria */

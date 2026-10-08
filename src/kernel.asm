@@ -7,13 +7,25 @@
 
 global start
 
+; Definiciones locales 
+%define C_BG_GREEN      (0x2 << 4)
+%define GDT_IDX_CODE_0 1
+%define GDT_IDX_DATA_0 3
 
-; COMPLETAR - Agreguen declaraciones extern según vayan necesitando
+; Agreguen declaraciones extern según vayan necesitando
+extern GDT_DESC
+extern screen_draw_layout
 
-; COMPLETAR - Definan correctamente estas constantes cuando las necesiten
-;%define CS_RING_0_SEL ??   
-;%define DS_RING_0_SEL ??   
+; Definan correctamente estas constantes cuando las necesiten
+; Selectores segun indices de la GDT (code_0=1, data_0=3)
+%define CS_RING_0_SEL ((GDT_IDX_CODE_0 << 3) | TI_GDT | RPL_KERNEL)
+%define DS_RING_0_SEL ((GDT_IDX_DATA_0 << 3) | TI_GDT | RPL_KERNEL)
 
+%define TI_GDT 0
+%define TI_LDT (1 << 2) 
+
+%define RPL_KERNEL 0
+%define RPL_USER 3
 
 BITS 16
 ;; Saltear seccion de datos
@@ -39,7 +51,9 @@ start:
     ; ||  Salto a modo protegido  ||
     ; ==============================
 
-    ; COMPLETAR - Deshabilitar interrupciones (Parte 1: Pasaje a modo protegido)
+    ; Deshabilitar interrupciones (Parte 1: Pasaje a modo protegido)
+
+    cli
 
     ; Cambiar modo de video a 80 X 50
     mov ax, 0003h
@@ -48,33 +62,52 @@ start:
     mov ax, 1112h
     int 10h ; load 8x8 font
 
-    ; COMPLETAR - Imprimir mensaje de bienvenida - MODO REAL (Parte 1: Pasaje a modo protegido)
-    ; (revisar las funciones definidas en print.mac y los mensajes se encuentran en la
-    ; sección de datos)
+    ; Imprimir mensaje de bienvenida - MODO REAL (Parte 1: Pasaje a modo protegido)
+    print_text_rm start_rm_msg, start_rm_len, C_BG_GREEN, 10, 10
 
-    ; COMPLETAR - Habilitar A20 (Parte 1: Pasaje a modo protegido)
-    ; (revisar las funciones definidas en a20.asm)
+    ; Habilitar A20 (Parte 1: Pasaje a modo protegido)
 
-    ; COMPLETAR - los defines para la GDT en defines.h y las entradas de la GDT en gdt.c
-    ; COMPLETAR - Cargar la GDT (Parte 1: Pasaje a modo protegido)
+    call A20_enable
 
-    ; COMPLETAR - Setear el bit PE del registro CR0 (Parte 1: Pasaje a modo protegido)
+    ; Cargar la GDT (Parte 1: Pasaje a modo protegido)
 
-    ; COMPLETAR - Saltar a modo protegido (far jump) (Parte 1: Pasaje a modo protegido)
-    ; (recuerden que un far jmp se especifica como jmp CS_selector:address)
-    ; Pueden usar la constante CS_RING_0_SEL definida en este archivo
+    lgdt [GDT_DESC]
+
+    ; Setear el bit PE del registro CR0 (Parte 1: Pasaje a modo protegido)
+
+    mov eax, cr0
+    or eax, 0x1
+    mov cr0, eax
+
+    ; Saltar a modo protegido (far jump) (Parte 1: Pasaje a modo protegido)
+
+    jmp CS_RING_0_SEL:modo_protegido
 
 BITS 32
 modo_protegido:
-    ; COMPLETAR (Parte 1: Pasaje a modo protegido) - A partir de aca, todo el codigo se va a ejectutar en modo protegido
+    ; (Parte 1: Pasaje a modo protegido) - A partir de aca, todo el codigo se va a ejectutar en modo protegido
     ; Establecer selectores de segmentos DS, ES, GS, FS y SS en el segmento de datos de nivel 0
     ; Pueden usar la constante DS_RING_0_SEL definida en este archivo
 
-    ; COMPLETAR - Establecer el tope y la base de la pila (Parte 1: Pasaje a modo protegido)
+    mov di, DS_RING_0_SEL
+    mov ds, di
+    mov es, di
+    mov gs, di
+    mov fs, di
+    mov ss, di
 
-    ; COMPLETAR - Imprimir mensaje de bienvenida - MODO PROTEGIDO (Parte 1: Pasaje a modo protegido)
+    ; Establecer el tope y la base de la pila (Parte 1: Pasaje a modo protegido)
 
-    ; COMPLETAR - Inicializar pantalla (Parte 1: Pasaje a modo protegido)
+    mov ebp, 0x25000
+    mov esp, 0x25000
+
+    ; Imprimir mensaje de bienvenida - MODO PROTEGIDO (Parte 1: Pasaje a modo protegido)
+
+    print_text_pm start_pm_msg, start_pm_len, C_BG_GREEN, 10, 10
+
+    ; Inicializar pantalla (Parte 1: Pasaje a modo protegido)
+
+    call screen_draw_layout
     
     ; ===================================
     ; ||     (Parte 3: Paginación)     ||

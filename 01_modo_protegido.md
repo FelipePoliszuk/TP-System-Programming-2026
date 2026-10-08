@@ -100,6 +100,15 @@ Ahora, trabajemos con el código provisto por la cátedra. Vamos a completar la 
 
 6. En el archivo `gdt.h` observen las estructuras: `struct gdt_descriptor_t` y el `struct gdt_entry_t`. ¿Qué creen que contiene la variable `extern gdt_entry_t gdt;` y `extern gdt_descriptor_t GDT_DESC;`?
 
+> gdt[] es el arreglo que contiene cada una de las entradas o descriptores de 64 bits de la GDT (código, datos, video, etc.)
+
+> GDT_DESC es la estructura que empaqueta:
+
+> 1. gdt_addr (32 bits): Guarda la dirección de memoria física/lineal donde empieza el primer elemento del arreglo gdt[] (la base de la tabla).
+> 2. gdt_length (16 bits): Guarda el tamaño total de la tabla en bytes.
+
+> Cuando en ensamblador ejecutas la instrucción lgdt [GDT_DESC], la CPU lee esos 48 bits de la estructura y los carga en el registro interno GDTR (Global Descriptor Table Register). De esa manera, el procesador sabe exactamente en qué dirección de la RAM buscar los descriptores de segmento y cuántos bytes ocupa la tabla.
+
 7. Buscar en el Volumen 3 del manual de Intel, sección 3.4.2 *Segment Selectors* el formato de los selectores de segmento. Observar en el archivo `defines.h` las constantes con los valores de distintos selectores de segmento posibles. Completen los defines faltantes en `defines.h` y entiendan la utilidad de las macros allí definidas. 
    **USAR LAS MACROS** para definir los campos de los entries de la gdt. En lo posible, no hardcodeen los números directamente en los campos.
 
@@ -112,6 +121,8 @@ Ahora, trabajemos con el código provisto por la cátedra. Vamos a completar la 
     *Hint*: investiguen para qué puede servir la instrucción **cli** en el manual 2.
 
 10. Busquen qué hace la instrucción LGDT en el Volumen 2 del manual de Intel. Expliquen con sus palabras para qué sirve esta instrucción. En el código, ¿qué estructura indica donde está almacenada la dirección desde la cual se carga la GDT y su tamaño? ¿dónde se inicializa en el código?
+
+> LGDT sirve para cargar la GDT en el registro GDTR. Este es un valor de 6 bytes que contiene la direccion de memoria donde comienza la gdt y su longitud. La estructura que indica donde está almacenada la dirección desde la cual se carga la GDT y su tamaño es gdt_descriptor_t. El codigo se inicializa desde en kernel.asm mediante la instrucción lgdt [GDT_DESC].
 
 11. Completen el archivo `kernel.asm` en la sección de cargar la GDT usando lo averiguado en el punto 8 para cargar la GDT.
 
@@ -139,9 +150,13 @@ Ya hemos hecho los primeros, deshabilitar interrupciones y completar la GDT. Tam
 
 13. Investiguen en el manual de Intel *sección 2.5 Control Registers*, el registro CR0. ¿Deberíamos modificarlo para pasar a modo protegido? Si queremos modificar CR0, no podemos hacerlo directamente. Sólo mediante un MOV desde/hacia los registros de control (pueden leerlo en el manual en la sección citada).
 
+> Sí, debemos modificar el ultimo bit del registro de control CR0. Este bit es el de PE (Protection Enabled).
+
 14. A continuación, completen la sección del `kernel.asm` escribiendo un código que modifique CR0 para pasar a modo protegido. Tengan en cuenta las averiguaciones y comentarios del punto 13.
 
 15. Notemos que a continuación debe hacerse un jump far para posicionarse en el código de modo protegido. Miren el volumen 2 de Intel para ver los distintos tipos de JMPs disponibles y piensen cuál sería el formato adecuado. ¿Qué usarían como selector de segmento?
+
+> Como selector de segmento usaría: CS_RING_0_SEL
 
 16. Dentro del modo protegido, vamos a cargar los registros selectores de segmento (`DS`, `ES`, `GS`, `FS` y `SS`). Todos se van a iniciar en el segmento de datos de nivel 0. Para esto, completar el archivo `kernel.asm` dentro del código que se ejecuta ya en modo protegido (etiqueta `modo_protegido`)
 
@@ -197,11 +212,17 @@ La pantalla va a ser un arreglo de 50 filas x 80 columnas. En cada posición del
 
 22. Observen el método `screen_draw_box` en `screen.c` y la estructura `ca` en `screen.h` . ¿Qué creen que hace el método **screen_draw_box**? ¿Cómo hace para acceder a la pantalla? ¿Qué estructura usa para representar cada carácter de la pantalla y cuanto ocupa en memoria?
 
+> El método screen_draw_box se encarga de dibujar un rectángulo en pantalla, rellenándolo con un carácter y un color específicos. Para acceder a la pantalla, este método se aprovecha de que la interfaz de video está mapeada en la memoria principal. Utiliza la macro VIDEO (que contiene la dirección física 0x000B8000) y la convierte en un puntero a una matriz bidimensional de estructuras ca
+
 23. Escriban una rutina `screen_draw_layout` que se encargue de limpiar la pantalla y escribir el nombre de los integrantes del grupo (o lo que deseen) en la misma en el archivo `screen.c` y llamen a dicho método desde `kernel.asm`. Pueden usar diferentes fondos, colores e incorporar dibujos si así lo quisieran.
 
 24. Resumen final, discutan con compañeros qué pasos tuvieron que hacer para activar el procesador en modo protegido. Repasen todo el código que estuvieron completando y traten de comprenderlo en detalle ¿Qué cosas les parecieron más interesantes? Seguro encontrarán partes que no comprenden del todo, no duden en consultar a los docentes.
 
 > **Nota:** Si bien el código que están escribiendo es muy simple, es importante que lo hagan con cuidado y que se aseguren de que cada paso esté funcionando correctamente antes de pasar al siguiente. Todo tiene un propósito comprensible y relevante al funcionamiento del sistema.
+
+>Primero hay que desactivar las interrupciones y habilitar a20. Luego, cargar la gdt haciendo lgdt [GDT_DESC]. lgdt es Load GDT y se encarga de cargar la gdt en gdtr (registro de gdt). 
+
+>Luego seteamos el bit PE del registro CR0 y hacemos el jmp far: 'jmp CS_RING_0_SEL:modo_protegido'. El selector de segmento es de tipo codigo porque queremos ejecutar codigo. Después de haber hecho el jmp far, establecemos los selectores de segmento usando DS_RING_0_SEL. Finalmente establecemos el tope y la base de la pila (ESP y EBP) en 0x25000.
 
 ### Sobre el A20
 
