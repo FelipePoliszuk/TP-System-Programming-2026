@@ -14,7 +14,11 @@ global start
 
 ; Agreguen declaraciones extern según vayan necesitando
 extern GDT_DESC
+extern IDT_DESC
+extern idt_init
 extern screen_draw_layout
+extern pic_reset
+extern pic_enable   
 
 ; Definan correctamente estas constantes cuando las necesiten
 ; Selectores segun indices de la GDT (code_0=1, data_0=3)
@@ -140,26 +144,36 @@ modo_protegido:
     ; ||   (Parte 2: Interrupciones)   ||
     ; ===================================
 
-    ; COMPLETAR - las funciones en idt.c
+    ; Inicializar y cargar la IDT
 
-    ; COMPLETAR - Inicializar y cargar la IDT
+    call idt_init
+    lidt [IDT_DESC]
 
-    ; COMPLETAR - Reiniciar y habilitar el controlador de interrupciones (ver pic.c)
+    ; Reiniciar y habilitar el controlador de interrupciones (ver pic.c)
 
-    ; COMPLETAR - Rutinas de atención de reloj, teclado, e interrupciones 88 y 89 (en isr.asm)
+    call pic_reset      ; remapear PIC
+    call pic_enable     ; habilitar PIC
+
 
     ; COMPLETAR (Parte 4: Tareas)- Cargar tarea inicial
 
-    ; COMPLETAR - Habilitar interrupciones (!! en etapas posteriores, evaluar si se debe comentar este código !!)
+    ; Habilitar interrupciones (!! en etapas posteriores, evaluar si se debe comentar este código !!)
+
+    sti                 ; habilitar interrupciones
     
     ; NOTA: Pueden chequear que las interrupciones funcionen forzando a que se
     ;       dispare alguna excepción (lo más sencillo es usar la instrucción
     ;       `int3`)
-    ;int3
 
-    ; COMPLETAR - Probar Sys_call (para etapas posteriores, comentar este código)
 
-    ; COMPLETAR - Probar generar una excepción (para etapas posteriores, comentar este código)
+    ; Probar Sys_call (para etapas posteriores, comentar este código)
+
+    ; int 88
+    ; int 98
+
+    ; Probar generar una excepción (para etapas posteriores, comentar este código)
+
+    ; int3
     
     ; ========================
     ; ||  (Parte 4: Tareas)  ||

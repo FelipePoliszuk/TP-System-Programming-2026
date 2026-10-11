@@ -30,6 +30,9 @@ extern tasks_input_process
 extern tasks
 extern current_task
 
+;; Keyboard
+extern process_scancode
+
 ;; Definición de MACROS
 ;; -------------------------------------------------------------------------- ;;
 
@@ -151,14 +154,15 @@ ISRNE 20
 ;; Rutina de atención del RELOJ
 ;; -------------------------------------------------------------------------- ;;
 global _isr32
-; COMPLETAR (Parte 2: Interrupciones): La rutina se encuentra escrita parcialmente. Completar la rutina
 _isr32:
     pushad
     ; 1. Le decimos al PIC que vamos a atender la interrupción
-    ; COMPLETAR
+
+    call pic_finish1
     
     ; 2. Imprimimos el reloj que gira en pantalla
-    ; COMPLETAR
+    
+    call next_clock
     
     ; 3. (Parte 4: Tareas) Realizamos el cambio de tareas en caso de ser necesario
     ; COMPLETAR
@@ -174,35 +178,44 @@ _isr32:
 ;; Rutina de atención del TECLADO
 ;; -------------------------------------------------------------------------- ;;
 global _isr33
-; COMPLETAR: Implementar la rutina
 _isr33:
     pushad
     ; 1. Le decimos al PIC que vamos a atender la interrupción
+
+    call pic_finish1
     
     ; 2. Leemos la tecla desde el teclado y la procesamos con la funcion process_scancode (Durante Parte 2: Interrupciones) o tasks_input_process (Durante Parte 4: Tareas)
     
+    in al, 0x60    
+    push eax       
+    call process_scancode
+    add esp, 4     
+
     popad
     iret
-
 
 ;; Rutinas de atención de las SYSCALLS
 ;; -------------------------------------------------------------------------- ;;
 
 global _isr88
-; COMPLETAR: Implementar la rutina
+; Implementar la rutina
 ; Para la seccion de interrupciones: que modifique el valor de eax por 0x58
 ; Para las secciones de paginación y tareas: que llame a la funcion task_syscall_draw
 _isr88:
 
+  mov eax, 0x58
+
   iret
 
-
-; COMPLETAR: Implementar la rutina
+; Implementar la rutina
 ; La rutina debe modificar el valor de eax por 0x62
 global _isr98
 _isr98:
   
+  mov eax, 0x62
+
   iret
+
 
 ; PushAD Order
 %define offset_EAX 28

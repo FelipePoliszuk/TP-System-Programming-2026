@@ -50,6 +50,16 @@ En el archivo idt.c pueden encontrar la definición de cada una de las entradas 
 
 a) Observen que la macro `IDT_ENTRY0` corresponde a cada entrada de la IDT de nivel 0 ¿A qué se refiere cada campo? ¿Qué valores toma el campo offset?
 
+> El campo offset toma los valores del archivo isr.h que estan declaradas las rutinas de atencion de interrupciones.
+
+> segsel: Es el selector de segmento.
+
+> type: Es el tipo. Interrupt Gates = 0xE
+
+> dpl: Es el nivel de privilegio. 0 
+
+> present: Presente. 1
+
 Pueden ayudarse de la siguiente figura.
 Observen que los atributos son los bits 15 a 5 de la palabra de 32 bits superior.
 
@@ -62,6 +72,11 @@ b) Completar los campos de Selector de Segmento (`segsel`) y los atributos (`att
 c) De manera similar, completar la macro `IDT_ENTRY3` para que defina interrupciones que puedan ser disparadas por código no privilegiado (nivel 3).
 
 > **Nota:** Para el Selector de Segmento, recuerden que el código de las rutinas de atención de interrupción **corre a nivel de kernel**. ¿Cuál sería un selector de segmento apropiado acorde a los índices definidos en la `GDT[segsel]`? ¿Y el valor de los atributos si usamos _Gate Size_ de 32 bits?
+
+> .dpl = 3: Permite que un programa de nivel de usuario (código no privilegiado) invoque a la interrupción.   
+
+> .segsel = GDT_CODE_0_SEL: Asegura que, una vez disparada la interrupción, el procesador salte a ejecutar la rutina de atención (_isr) utilizando los privilegios del kernel.   
+
 
 2. Completar la función idt_init() con las entradas correspondientes a las interrupciones de reloj y teclado ¿Qué macro utilizarían?
 
@@ -91,7 +106,13 @@ Busquen en el archivo la rutina de atención de interrupción del reloj.
 Completar la rutina asociada al reloj, para que por cada interrupción llame a la función `next_clock`. La misma se encarga de mostrar, cada vez que se llame, la animación de un cursor rotando en la esquina inferior derecha de la pantalla.
 La función `next_clock` está definida en `isr.asm`.
 
-  ¿Qué oficiaría de prólogo y epílogo de estas rutinas? ¿Qué marca el `iret` y por qué no usamos `ret`?
+  ¿Qué oficiaría de prólogo y epílogo de estas rutinas? 
+  
+> El prólogo es la instrucción pushad y el epílogo es popad (junto con iret). Como una interrupción puede ocurrir de forma asincrónica en cualquier momento en medio de la ejecución de un programa, la rutina de atención debe ser completamente transparente y no alterar los registros de propósito general (EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI) que el programa estaba usando. pushad los salva a todos en la pila al entrar y popad los restaura antes de salir.   
+
+  ¿Qué marca el `iret` y por qué no usamos `ret`?
+
+> iret (Interrupt Return) marca el fin de la rutina de atención de interrupción. No podemos usar un ret común porque cuando se dispara una interrupción o excepción, el procesador no solo guarda en la pila la dirección de retorno (EIP) como haría un call normal, sino que pushea tres cosas (si no hay cambio de privilegio): el registro EFLAGS, el selector de segmento de código CS y el EIP (y si hubiera cambio de privilegio, también SS y ESP). Un ret común solo sacaría EIP de la pila, dejando CS y EFLAGS colgados y corrompiendo la pila. En cambio, iret desapila en orden EIP, CS y EFLAGS, restaurando también el estado de los flags (como volver a prender el flag IF de interrupciones que la Interrupt Gate había apagado al entrar).
 
 4. Completen la rutina de interrupción de teclado. La misma debe leer el scan code del puerto `0x60` y luego procesarlo con la función `process_scancode` provista en `keyboard_input.c`.
 
@@ -105,4 +126,4 @@ Pueden poner un breakpoint después de la interrupción para inspeccionar los re
 7. Compilen y ejecuten con qemu. Verifiquen la ejecución de la rutina de atención del reloj y de las interrupciones 88, 98.
 Discutan con compañeros por qué va rotando el reloj.
 
-
+> El reloj va rotando de forma continua porque el temporizador programable de hardware (PIT) genera pulsos periódicos por la línea IRQ0 hacia el PIC1. Como el PIC1 fue remapeado a la base 0x20 (32) y el procesador tiene el flag de interrupciones activo, cada pulso dispara la interrupción 32. El procesador consulta idt[32] y ejecuta _isr32, la cual invoca a next_clock para actualizar el carácter de la animación del reloj, notifica el fin de interrupción al PIC mediante pic_finish1 (EOI) para que pueda enviar el próximo pulso, y retorna con iret restaurando EFLAGS
