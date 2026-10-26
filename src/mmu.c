@@ -48,6 +48,8 @@ static inline void zero_page(vaddr_t addr) {
 void mmu_init(void) {}
 
 
+
+
 /**
  * mmu_next_free_kernel_page devuelve la dirección física de la próxima página de kernel disponible. 
  * Las páginas se obtienen en forma incremental, siendo la primera: next_free_kernel_page
@@ -71,6 +73,8 @@ paddr_t mmu_next_free_user_page(void) {
  */
 paddr_t mmu_init_kernel_dir(void) {
 }
+
+
 
 /**
  * mmu_map_page agrega las entradas necesarias a las estructuras de paginación de modo de que

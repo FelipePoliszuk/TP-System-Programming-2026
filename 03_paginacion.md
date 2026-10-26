@@ -120,21 +120,53 @@ gdb para acceder a la información sobre el mapeo de páginas:
 a)  ¿Cuántos niveles de privilegio podemos definir en las estructuras de
     paginación?
 
+    Nivel 0 (Kernel): Para las estructuras y datos del kernel (como el identity mapping inicial o las páginas del área libre kernel).   
+    
+    Nivel 3 (Usuario): Para las páginas asociadas a los procesos de usuario (por ejemplo, el código de las tareas mapeado como lectura de nivel 3 o la página de memoria compartida mapeada como lectura y escritura de nivel 3).  
+
 b)  ¿Cómo se traduce una dirección lógica en una dirección física? ¿Cómo
     participan la dirección lógica, el registro de control `CR3`, el
     directorio y la tabla de páginas? Recomendación: describan el
     proceso en pseudocódigo
 
+    De CR3 al Directorio de Páginas (PD):
+
+    El registro CR3 es la raíz de todo. Cuando arranca una tarea, el sistema operativo guarda en los 20 bits más significativos de CR3 la dirección física donde reside el Directorio de Páginas en la RAM. 
+
+    Del Directorio de Páginas (PD) a la Tabla de Páginas (PT):
+    
+    Una vez que la MMU sabe dónde está el directorio, toma los primeros 10 bits de la dirección virtual (sobre la que se quiere leer/escribir) y los usa como un índice (0 a 1023) para buscar dentro de ese directorio. Al ir a esa posición del directorio, encuentra una entrada (PDE).
+
+    Esa entrada PDE Guarda la dirección física base de donde arranca la siguiente tabla: la Tabla de Páginas (PT).   
+    
+    De la Tabla de Páginas (PT) a la página de memoria final:
+
+    Ahora la MMU ya sabe dónde está la Tabla de Páginas. Entonces, toma los segundos 10 bits de la dirección virtual original y los usa como índice para buscar adentro de esta nueva tabla.
+    En esa posición de la tabla encuentra otra entrada (PTE). Esta entrada guarda la dirección física base final de la página de memoria (el Page Frame de 4 KB) donde van a estar los datos del programa.   
+    
+    Llegando al dato exacto:
+    Por último, toma los últimos 12 bits de la dirección virtual original (el offset) y se lo suma a esa dirección física final que sacó en el paso 3. Finalmente, llegó al byte que quería y a partir de ahí lee/escribe.   
+
 c)  ¿Cuál es el efecto de los siguientes atributos en las entradas de la
     tabla de página?
 
-  - `D`
-  - `A`
-  - `PCD`
-  - `PWT`
-  - `U/S`
-  - `R/W`
-  - `P`
+  - `D` (Dirty): Indica si la página fue modificada  desde la última vez que este bit fue puesto en 0. Es un bit que el procesador prende automáticamente cuando alguien escribe en esa página física. Sirve principalmente para que el SO sepa si tiene que guardar los cambios en el disco antes de liberar la memoria (SWAP).
+
+  - `A` (Accessed): Indica si la página fue accedida (ya sea para lectura o escritura). El procesador lo prende automáticamente cada vez que se lee o escribe un byte en esa página.
+
+  - `PCD` (Page-level Cache Disable): Controla si la memoria de esta página puede ser guardada en la memoria caché del procesador o no. Si está en 1, se deshabilita la caché para esta página.
+
+  - `PWT` (Page-level Write-Through): Controla el modo de escritura de la caché para esta página. Si está en 1, se usa Write-Through (se escribe a la caché y a la RAM al mismo tiempo). Si está en 0, se usa Write-Back (es más rápido). Normalmente se deja en 0.
+
+  - `U/S` : Define el nivel de privilegio requerido para acceder a la página.
+    Supervisor (0) / User (3) 
+
+  - `R/W` : Define los permisos de lectura y escritura para la página. 
+    Read-Only (0) / Read-Write (1)
+
+  - `P` : 1 indica que la página existe y está mapeada físicamente en la memoria RAM. 
+  
+    0: Indica que la página no está presente. Si el procesador intenta acceder a una dirección cuyo PTE tiene este bit en 0, detiene todo y dispara la excepción #14 (Page Fault).
 
 
 d)  ¿Qué sucede si los atributos U/S y R/W del directorio y de la tabla
@@ -142,10 +174,16 @@ d)  ¿Qué sucede si los atributos U/S y R/W del directorio y de la tabla
     página determinada en ese caso? Hint: buscar la tabla *Combined
     Page-Directory and Page-Table Protection* del manual 3 de Intel
 
+    En el caso del U/S observamos que tiene conducta similar a un OR donde si alguno de ellos es Supervisor entonces el efecto combinado es Supervisor, caso contrario quedara en User.
+
+    Para el R/W notamos que es como si fuese un AND donde ambos tienen que ser Read-Write para que el efecto combinado tambien lo sea. En otro caso quedaria Read-Only.
+
 e)  Suponiendo que el código de la tarea ocupa dos páginas y
     utilizaremos una página para la pila de la tarea. ¿Cuántas páginas
     hace falta pedir a la unidad de manejo de memoria para el
     directorio, tablas de páginas y la memoria de una tarea?
+
+    1 (Directorio) + 1 (Tabla) + 2 (Código) + 1 (Pila) = 5 páginas en total
 
 f)  Completen las entradas referentes a MMU de `defines.h` y comprendan
     la función y motivación de dichos defines:
@@ -166,6 +204,14 @@ g)  ¿Qué es el buffer auxiliar de traducción (*translation lookaside
     (directorio, tabla de páginas)? ¿Qué atributos posee cada traducción
     en la TLB? Al desalojar una entrada determinada de la TLB ¿Se ve
     afectada la homóloga en la tabla original para algún caso?
+
+    El TLB (Translation Lookaside Buffer) es una memoria caché del cpu diseñada para almacenar las traducciones más recientes de direcciones virtuales a físicas.
+
+    Es necesario usar tlbflush cuando hay un cambio de cr3 (cambio de tarea) ya que el procesador podría seguir usando una traducción desactualizada si esta sigue alojada en su caché interna.
+
+    Además de mapear la etiqueta de la dirección virtual con su dirección física (page frame), cada celda de la TLB almacena los atributos combinados y finales de esa página.
+
+    Al desalojar una entrada de la TLB NO se ve afectada la tabla original.
 
 ### Segunda parte: Activando el mecanismo de paginación.
 
