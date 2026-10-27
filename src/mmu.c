@@ -103,6 +103,27 @@ paddr_t mmu_init_kernel_dir(void) {
  * @param attrs los atributos a asignar en la entrada de la tabla de páginas
  */
 void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs) {
+
+  pd_entry_t *pd = (pd_entry_t *)CR3_TO_PAGE_DIR(cr3);
+
+  uint32_t pdi = VIRT_PAGE_DIR(virt);
+  uint32_t pti = VIRT_PAGE_TABLE(virt);
+
+  // Verificamos si la tabla de páginas no existe (bit de Presente = 0)
+  if ((pd[pdi].attrs & MMU_P) == 0) {
+    paddr_t addr = mmu_next_free_kernel_page();
+    zero_page(addr);
+    pd[pdi].pt = (addr >> 12);
+  }
+
+  pt_entry_t *ptb = (pt_entry_t *)(pd[pdi].pt << 12);
+
+  pd[pdi].attrs = pd[pdi].attrs | attrs | MMU_P;
+  ptb[pti].attrs = attrs | MMU_P;
+
+  ptb[pti].page = (phy >> 12);
+
+  tlbflush();
 }
 
 /**
@@ -112,6 +133,26 @@ void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs) {
  */
 paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt) {
 
+  pd_entry_t *pd = (pd_entry_t *)CR3_TO_PAGE_DIR(cr3);
+  uint32_t pdi = VIRT_PAGE_DIR(virt);
+  uint32_t pti = VIRT_PAGE_TABLE(virt);
+
+  // Me fijo que la Tabla de Páginas exista
+  if ((pd[pdi].attrs & MMU_P) != 0) {
+      
+      pt_entry_t *pt = (pt_entry_t *)(pd[pdi].pt << 12);
+      paddr_t phy_addr = (pt[pti].page << 12);
+
+      pt[pti].attrs = 0; 
+      pt[pti].page = 0;
+
+      tlbflush();
+
+      return phy_addr;
+  }
+
+  // Si la tabla no existía, la página ya estaba desmapeada
+  return 0; 
 }
 
 #define DST_VIRT_PAGE 0xA00000
@@ -126,6 +167,18 @@ paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt) {
  * la copia y luego desmapea las páginas. Usar la función rcr3 definida en i386.h para obtener el cr3 actual
  */
 void copy_page(paddr_t dst_addr, paddr_t src_addr) {
+  uint32_t cr3 = rcr3();
+
+  mmu_map_page(cr3, SRC_VIRT_PAGE, src_addr, MMU_P);
+  mmu_map_page(cr3, DST_VIRT_PAGE, dst_addr, MMU_P | MMU_W);
+
+  uint32_t *src = (uint32_t *)SRC_VIRT_PAGE;
+  uint32_t *dst = (uint32_t *)DST_VIRT_PAGE;
+  for (int i = 0; i < PAGE_SIZE / 4; i++)
+    dst[i] = src[i];
+
+  mmu_unmap_page(cr3, SRC_VIRT_PAGE);
+  mmu_unmap_page(cr3, DST_VIRT_PAGE);
 }
 
  /**
@@ -134,12 +187,41 @@ void copy_page(paddr_t dst_addr, paddr_t src_addr) {
  * @return el contenido que se ha de cargar en un registro CR3 para la tarea asociada a esta llamada
  */
 paddr_t mmu_init_task_dir(paddr_t phy_start) {
+  pd_entry_t *pd = (pd_entry_t *)mmu_next_free_kernel_page();
+  zero_page((paddr_t)pd);
+
+  // Comparto directamente la tabla del kernel en la entrada 0
+  pd[0].pt = (KERNEL_PAGE_TABLE_0 >> 12);
+  pd[0].attrs = MMU_P | MMU_W;
+
+  paddr_t cr3 = (paddr_t)pd;
+
+  // Mapeo código (Solo lectura, Nivel Usuario)
+  mmu_map_page(cr3, TASK_CODE_VIRTUAL, phy_start, MMU_P | MMU_U);
+  mmu_map_page(cr3, TASK_CODE_VIRTUAL + PAGE_SIZE, phy_start + PAGE_SIZE, MMU_P | MMU_U);
+  
+  // Mapeo página compartida (Solo lectura, Nivel Usuario)
+  mmu_map_page(cr3, TASK_SHARED_PAGE, SHARED, MMU_P | MMU_U);
+  
+  // Mapeo pila (Lectura/Escritura, Nivel Usuario)
+  mmu_map_page(cr3, TASK_STACK_BASE - 0x1000, mmu_next_free_user_page(), MMU_P | MMU_W | MMU_U);
+
+  return cr3;
 }
 
-// COMPLETAR: devuelve true si se atendió el page fault y puede continuar la ejecución 
+// Devuelve true si se atendió el page fault y puede continuar la ejecución 
 // y false si no se pudo atender
 bool page_fault_handler(vaddr_t virt) {
   print("Atendiendo page fault...", 0, 0, C_FG_WHITE | C_BG_BLACK);
+
   // Chequeemos si el acceso fue dentro del area on-demand
   // En caso de que si, mapear la pagina
+  if (virt >= ON_DEMAND_MEM_START_VIRTUAL &&
+      virt <= ON_DEMAND_MEM_END_VIRTUAL) {
+    mmu_map_page(rcr3(), virt, ON_DEMAND_MEM_START_PHYSICAL,
+                 MMU_P | MMU_U | MMU_W);
+    return true;
+  }
+
+  return false;
 }

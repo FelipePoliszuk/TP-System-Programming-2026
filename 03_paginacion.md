@@ -183,7 +183,7 @@ e)  Suponiendo que el código de la tarea ocupa dos páginas y
     hace falta pedir a la unidad de manejo de memoria para el
     directorio, tablas de páginas y la memoria de una tarea?
 
-    1 (Directorio) + 1 (Tabla) + 2 (Código) + 1 (Pila) = 5 páginas en total
+    1 (Directorio) + 1 (Tabla) + 1 (Pila) = 5 páginas en total
 
 f)  Completen las entradas referentes a MMU de `defines.h` y comprendan
     la función y motivación de dichos defines:
@@ -239,6 +239,13 @@ b)  Completen el código de `copy_page`, ¿por qué es necesario mapear y
     desmapear las páginas de destino y fuente? ¿Qué función cumplen
     `SRC_VIRT_PAGE` y `DST_VIRT_PAGE`? ¿Por qué es necesario obtener el
     CR3 con rcr3()?
+
+    Una vez que la paginación está activa, el procesador solo puede leer o escribir accediendo a direcciones virtuales.
+
+    SRC_VIRT_PAGE y DST_VIRT_PAGE actúan como direcciones virtuales fijas preestablecidas (ventanas temporales).
+    
+    La función rcr3() devuelve el CR3 actual, es decir, es el que almacena la dirección del directorio de páginas que el procesador está ejecutando en ese momento.
+
 
 c)  Realicen una prueba donde se compruebe el funcionamiento de
     `copy_page`. Pueden usar gdb con el comando `x` para inspeccionar el

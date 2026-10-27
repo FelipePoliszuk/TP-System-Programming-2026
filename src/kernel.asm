@@ -11,6 +11,8 @@ global start
 %define C_BG_GREEN      (0x2 << 4)
 %define GDT_IDX_CODE_0 1
 %define GDT_IDX_DATA_0 3
+%define CR0_PE_BIT          0x00000001              ; Bit de habilitación de modo protegido en CR0
+%define CR0_PG_BIT          0x80000000              ; Bit de habilitación de paginación en CR0
 
 ; Agreguen declaraciones extern según vayan necesitando
 extern GDT_DESC
@@ -20,6 +22,7 @@ extern screen_draw_layout
 extern pic_reset
 extern pic_enable   
 extern mmu_init_kernel_dir
+extern mmu_init_task_dir
 
 ; Definan correctamente estas constantes cuando las necesiten
 ; Selectores segun indices de la GDT (code_0=1, data_0=3)
@@ -81,7 +84,7 @@ start:
     ; Setear el bit PE del registro CR0 (Parte 1: Pasaje a modo protegido)
 
     mov eax, cr0
-    or eax, 0x1
+    or eax, CR0_PE_BIT
     mov cr0, eax
 
     ; Saltar a modo protegido (far jump) (Parte 1: Pasaje a modo protegido)
@@ -118,10 +121,8 @@ modo_protegido:
     ; ||     (Parte 3: Paginación)     ||
     ; ===================================
 
-    ; COMPLETAR - las funciones en mmu.c
-    ; COMPLETAR - reemplazar la implementacion de la interrupcion 88 (ver comentarios en isr.asm)
-    ; COMPLETAR - La rutina de atención del page fault en isr.asm
-
+    ; reemplazar la implementacion de la interrupcion 88 (ver comentarios en isr.asm)
+    
     ; Inicializar el directorio de paginas
 
     call mmu_init_kernel_dir
@@ -133,7 +134,7 @@ modo_protegido:
     ; Habilitar paginacion 
 
     mov eax, cr0
-    or eax, 0x80000000
+    or eax, CR0_PG_BIT
     mov cr0, eax 
 
     ; ========================
@@ -158,6 +159,7 @@ modo_protegido:
     call idt_init
     lidt [IDT_DESC]
 
+
     ; Reiniciar y habilitar el controlador de interrupciones (ver pic.c)
 
     call pic_reset      ; remapear PIC
@@ -169,6 +171,23 @@ modo_protegido:
     ; Habilitar interrupciones (!! en etapas posteriores, evaluar si se debe comentar este código !!)
 
     sti                 ; habilitar interrupciones
+
+        
+    ; Tests para Parte 3 Paginación
+
+    ; mov ebx, cr3
+
+    ; push 0x18000
+    ; call mmu_init_task_dir
+    ; add esp, 4
+
+    ; mov cr3, eax
+
+    ; mov dword [0x07000000], 0x1234   ; -> #PF, imprime "Atendiendo page fault..."
+    ; mov dword [0x07000004], 0x5678   ; -> ya mapeada, sin mensaje
+
+    ; mov cr3, ebx
+
     
     ; NOTA: Pueden chequear que las interrupciones funcionen forzando a que se
     ;       dispare alguna excepción (lo más sencillo es usar la instrucción
