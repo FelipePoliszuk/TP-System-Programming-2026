@@ -19,6 +19,7 @@ extern idt_init
 extern screen_draw_layout
 extern pic_reset
 extern pic_enable   
+extern mmu_init_kernel_dir
 
 ; Definan correctamente estas constantes cuando las necesiten
 ; Selectores segun indices de la GDT (code_0=1, data_0=3)
@@ -117,15 +118,23 @@ modo_protegido:
     ; ||     (Parte 3: Paginación)     ||
     ; ===================================
 
-    ; COMPLETAR - los defines para la MMU en defines.h
     ; COMPLETAR - las funciones en mmu.c
     ; COMPLETAR - reemplazar la implementacion de la interrupcion 88 (ver comentarios en isr.asm)
     ; COMPLETAR - La rutina de atención del page fault en isr.asm
-    ; COMPLETAR - Inicializar el directorio de paginas
 
-    ; COMPLETAR - Cargar directorio de paginas 
+    ; Inicializar el directorio de paginas
 
-    ; COMPLETAR - Habilitar paginacion 
+    call mmu_init_kernel_dir
+
+    ; Cargar directorio de paginas 
+
+    mov cr3, eax
+
+    ; Habilitar paginacion 
+
+    mov eax, cr0
+    or eax, 0x80000000
+    mov cr0, eax 
 
     ; ========================
     ; ||  (Parte 4: Tareas) ||

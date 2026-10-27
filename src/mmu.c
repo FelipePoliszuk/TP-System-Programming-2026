@@ -44,11 +44,7 @@ static inline void zero_page(vaddr_t addr) {
   kmemset((void*)addr, 0x00, PAGE_SIZE);
 }
 
-
 void mmu_init(void) {}
-
-
-
 
 /**
  * mmu_next_free_kernel_page devuelve la dirección física de la próxima página de kernel disponible. 
@@ -56,6 +52,12 @@ void mmu_init(void) {}
  * @return devuelve la dirección de memoria de comienzo de la próxima página libre de kernel
  */
 paddr_t mmu_next_free_kernel_page(void) {
+
+  paddr_t addr = next_free_kernel_page;
+
+  next_free_kernel_page += PAGE_SIZE;
+
+  return addr;
 }
 
 /**
@@ -63,6 +65,12 @@ paddr_t mmu_next_free_kernel_page(void) {
  * @return devuelve la dirección de memoria de comienzo de la próxima página libre de usuarix
  */
 paddr_t mmu_next_free_user_page(void) {
+
+  paddr_t addr = next_free_user_page;
+
+  next_free_user_page += PAGE_SIZE;
+
+  return addr;
 }
 
 /**
@@ -72,9 +80,19 @@ paddr_t mmu_next_free_user_page(void) {
  * de páginas usado por el kernel
  */
 paddr_t mmu_init_kernel_dir(void) {
+  zero_page(KERNEL_PAGE_DIR);
+  zero_page(KERNEL_PAGE_TABLE_0);
+
+  kpd[0].attrs = MMU_P | MMU_W;
+  kpd[0].pt = (KERNEL_PAGE_TABLE_0 >> 12);
+
+  for (int i = 0; i < 1024; i++) {
+    kpt[i].attrs = MMU_P | MMU_W;
+    kpt[i].page = i;
+  }
+
+  return KERNEL_PAGE_DIR;
 }
-
-
 
 /**
  * mmu_map_page agrega las entradas necesarias a las estructuras de paginación de modo de que
