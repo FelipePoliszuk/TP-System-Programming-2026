@@ -23,6 +23,9 @@ extern pic_reset
 extern pic_enable   
 extern mmu_init_kernel_dir
 extern mmu_init_task_dir
+extern tss_init
+extern switch_to_usermode
+extern tasks_init
 
 ; Definan correctamente estas constantes cuando las necesiten
 ; Selectores segun indices de la GDT (code_0=1, data_0=3)
@@ -34,6 +37,11 @@ extern mmu_init_task_dir
 
 %define RPL_KERNEL 0
 %define RPL_USER 3
+
+%define TAREA_INICIAL (11 * 8)
+
+
+
 
 BITS 16
 ;; Saltear seccion de datos
@@ -121,8 +129,6 @@ modo_protegido:
     ; ||     (Parte 3: Paginación)     ||
     ; ===================================
 
-    ; reemplazar la implementacion de la interrupcion 88 (ver comentarios en isr.asm)
-    
     ; Inicializar el directorio de paginas
 
     call mmu_init_kernel_dir
@@ -141,14 +147,11 @@ modo_protegido:
     ; ||  (Parte 4: Tareas) ||
     ; ========================
 
-    ; COMPLETAR - reemplazar la implementacion de la interrupcion 88 (ver comentarios en isr.asm)
-    ; COMPLETAR - las funciones en tss.c
-    ; COMPLETAR - Inicializar tss
+    call tss_init  
 
-    ; COMPLETAR - Inicializar el scheduler
+    ; Inicializar las tareas
 
-    ; COMPLETAR - Inicializar las tareas
-
+    call tasks_init
 
     ; ===================================
     ; ||   (Parte 2: Interrupciones)   ||
@@ -165,13 +168,20 @@ modo_protegido:
     call pic_reset      ; remapear PIC
     call pic_enable     ; habilitar PIC
 
+    ; Configurar el PIT para mayor frecuencia
+    mov al, 0x4E        ; parte baja
+    out 0x40, al
+    mov al, 0x17        ; parte alta
+    out 0x40, al
 
-    ; COMPLETAR (Parte 4: Tareas)- Cargar tarea inicial
+    ; Cargar tarea inicial
+
+    mov ax, TAREA_INICIAL 
+    ltr ax
 
     ; Habilitar interrupciones (!! en etapas posteriores, evaluar si se debe comentar este código !!)
 
-    sti                 ; habilitar interrupciones
-
+    ; sti                 ; habilitar interrupciones
         
     ; Tests para Parte 3 Paginación
 
@@ -207,13 +217,9 @@ modo_protegido:
     ; ||  (Parte 4: Tareas)  ||
     ; ========================
     
-    ; COMPLETAR - Inicializar el directorio de paginas de la tarea de prueba
+    ; Saltar a la primera tarea: Idle
 
-    ; COMPLETAR - Cargar directorio de paginas de la tarea
-
-    ; COMPLETAR - Restaurar directorio de paginas del kernel
-
-    ; COMPLETAR - Saltar a la primera tarea: Idle
+    jmp switch_to_usermode
 
     ; Ciclar infinitamente 
     mov eax, 0xFFFF

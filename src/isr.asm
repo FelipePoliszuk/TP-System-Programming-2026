@@ -135,7 +135,7 @@ ISRE 10
 ISRE 11
 ISRE 12
 ISRE 13
-; ISRE 14 ; comentar esta línea en la parte 3 (paginación)
+; ; ISRE 14 ; comentar esta línea en la parte 3 (paginación)
 ISRNE 15
 ISRNE 16
 ISRE 17
@@ -143,29 +143,41 @@ ISRNE 18
 ISRNE 19
 ISRNE 20
 
-;; Rutina de atención de Page Fault ISRE 14 ; Descomentar esta rutina en la parte 3 (paginación)
+
+
+;; Rutina de atención de Page Fault
 ;; -------------------------------------------------------------------------- ;;
 global _isr14
+
 _isr14:
-  pushad
+    ; Estamos en un page fault.
+      pushad
 
-  mov eax, cr2  ; En CR2 está la dirección que generó el page fault
-  push eax
+      mov eax, cr2              ; dirección virtual que causó el fault
+      push eax
+      call page_fault_handler   ; bool page_fault_handler(vaddr_t virt)
+      add esp, 4
 
-  call page_fault_handler ; Tiene como parámetro la dirección virtual del fault
+      test al, al
+      jnz .fin                  ; true -> era el área on-demand, ya se mapeó
 
-  add esp, 4 ; limpia el push anterior
-  popad
+    .ring0_exception:
+    ; Acá solo deberíamos llegar si ocurrió un page fault fuera del area compartida.
+      call kernel_exception
+      jmp $
 
-  add esp, 4 ; limpia el Error Code que hizo el cpu por hardware
-  iret
-
-  ; ; Despues cambiar a la otra versión para la parte 4 de tareas
+    .fin:
+      popad
+      add esp, 4                ; error code
+      iret
 
 ;; Rutina de atención del RELOJ
 ;; -------------------------------------------------------------------------- ;;
 global _isr32
 _isr32:
+
+    call save_current_task_context
+    
     pushad
     ; 1. Le decimos al PIC que vamos a atender la interrupción
 
@@ -176,15 +188,18 @@ _isr32:
     call next_clock
     
     ; 3. (Parte 4: Tareas) Realizamos el cambio de tareas en caso de ser necesario
-    ; COMPLETAR
+    call sched_next_task
+
 
     .fin:
     ; 3. Actualizamos las estructuras compartidas ante el tick del reloj
-    ; call tasks_tick ; DESCOMENTAR (Parte 4: Tareas)
+    call tasks_tick ; DESCOMENTAR (Parte 4: Tareas)
+
     ; 4. Actualizamos la "interfaz" del sistema en pantalla
-    ; call tasks_screen_update ; DESCOMENTAR (Parte 4: Tareas)
-    popad
-    iret
+    call tasks_screen_update ; DESCOMENTAR (Parte 4: Tareas)
+
+    jmp switch_to_usermode 
+
 
 ;; Rutina de atención del TECLADO
 ;; -------------------------------------------------------------------------- ;;
@@ -195,11 +210,11 @@ _isr33:
 
     call pic_finish1
     
-    ; 2. Leemos la tecla desde el teclado y la procesamos con la funcion process_scancode (Durante Parte 2: Interrupciones) o tasks_input_process (Durante Parte 4: Tareas)
+    ; 2. Leemos la tecla desde el teclado y la procesamos
     
     in al, 0x60    
     push eax       
-    call process_scancode
+    call tasks_input_process
     add esp, 4     
 
     popad
@@ -247,6 +262,63 @@ _isr98:
 %define offset_ESI 4
 %define offset_EDI 0
 
+global switch_to_usermode
+switch_to_usermode:
+    mov eax, [current_task]
+    imul eax, 12 * 4             ; task_t size
+    lea eax, [tasks + eax]
+
+    mov ecx, [eax + 4 * 11]
+    mov cr3, ecx
+
+    push ((4 << 3) | 3)          ; ss
+    push DWORD [eax + 4 * 7]     ; esp
+    push DWORD [eax + 4 * 10]    ; eflags
+    push ((2 << 3) | 3)          ; cs
+    push DWORD [eax + 4 * 9]     ; eip
+
+    mov ebp, [eax + 4 * 8]
+    mov edi, [eax + 4 * 6]
+    mov esi, [eax + 4 * 5]
+    mov edx, [eax + 4 * 4]
+    mov ecx, [eax + 4 * 3]
+    mov ebx, [eax + 4 * 2]
+    mov eax, [eax + 4 * 1]
+
+    iret ; jmp to usermode
+
+global save_current_task_context
+save_current_task_context:
+    push eax
+
+    mov eax, [current_task]
+    imul eax, 12 * 4           ; task_t size
+    lea eax, [tasks + eax]
+
+    mov [eax + 4 * 8], ebp
+    mov [eax + 4 * 6], edi
+    mov [eax + 4 * 5], esi
+    mov [eax + 4 * 4], edx
+    mov [eax + 4 * 3], ecx
+    mov [eax + 4 * 2], ebx
+
+    mov ecx, [esp]             ; eax
+    mov [eax + 4 * 1], ecx
+
+    mov ecx, cr3
+    mov [eax + 4 * 11], ecx
+
+    mov ecx, [esp + 20]        ; esp
+    mov [eax + 4 * 7], ecx
+
+    mov ecx, [esp + 16]        ; eflags
+    mov [eax + 4 * 10], ecx
+
+    mov ecx, [esp + 8]         ; eip
+    mov [eax + 4 * 9], ecx 
+
+    add esp, 4
+    ret
 
 ;; Funciones Auxiliares
 ;; -------------------------------------------------------------------------- ;;
