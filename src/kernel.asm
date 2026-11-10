@@ -40,9 +40,6 @@ extern tasks_init
 
 %define TAREA_INICIAL (11 * 8)
 
-
-
-
 BITS 16
 ;; Saltear seccion de datos
 jmp start

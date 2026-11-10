@@ -317,6 +317,9 @@ save_current_task_context:
     mov ecx, [esp + 8]         ; eip
     mov [eax + 4 * 9], ecx 
 
+    ; mov ecx, [eax + 4 * 3]     ; restauro ECX desde el struct 
+    ; pop eax                    ; restauro EAX (en lugar de add esp, 4)
+
     add esp, 4
     ret
 

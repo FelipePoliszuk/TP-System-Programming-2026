@@ -37,7 +37,14 @@
 typedef enum {
   TASK_SLOT_FREE,
   TASK_RUNNABLE,
-  TASK_PAUSED
+  TASK_PAUSED,
+
+
+  // Agrego campos para el parcial cartucho
+  TASK_BLOCKED,
+//   Para el extra
+  TASK_KILLED
+
 } task_state_t;
 
 typedef struct {
@@ -53,6 +60,13 @@ typedef struct {
 	uint32_t eip;
 	uint32_t eflags;
 	uint32_t cr3;
+
+
+	// Agrego campos para el parcial cartucho
+	uint8_t acceso;
+	vaddr_t copia_virt;
+	paddr_t copia_phys;
+	
 } task_t;
 
 extern task_t idle;

@@ -65,7 +65,12 @@ static int8_t create_task(tipo_e tipo) {
     .eip = TASK_CODE_VIRTUAL,
     .eflags = EFLAGS_IF,
     .cr3 = mmu_init_task_dir(task_code_start[tipo]),
-    .sched_state = TASK_PAUSED,
+    .sched_state = TASK_PAUSED, 
+
+    // Agrego campos para el parcial cartucho
+    .acceso = 0,
+    .copia_virt = 0,
+    .copia_phys = 0
   };
   return task_id;
 }
