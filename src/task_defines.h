@@ -66,6 +66,14 @@ typedef struct {
 	uint8_t acceso;
 	vaddr_t copia_virt;
 	paddr_t copia_phys;
+
+	// Agrego campos para el parcial fábrica
+	recurso_t recurso_solicitado;
+	recurso_t recurso_producido;
+	task_id_t tarea_solicitadora;
+
+	bool disponible;
+	bool recurso_listo;
 	
 } task_t;
 

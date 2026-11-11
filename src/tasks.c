@@ -70,7 +70,12 @@ static int8_t create_task(tipo_e tipo) {
     // Agrego campos para el parcial cartucho
     .acceso = 0,
     .copia_virt = 0,
-    .copia_phys = 0
+    .copia_phys = 0,
+
+    // Agrego campos para el parcial fábrica
+    .recurso_solicitado = 0,
+    .recurso_producido = 0,
+    .recurso_listo = false
   };
   return task_id;
 }
