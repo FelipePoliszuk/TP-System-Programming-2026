@@ -21,5 +21,5 @@
 typedef uint8_t task_id;
 
 #define DIRECCION     0xBE0BE000
-
+    
 // Ejercicio 1 

@@ -11,6 +11,8 @@ Entorno y Archivos
 Configuración de VS Code
 
     Extensiones principales: Instalar x86 and x86_64 Assembly, C/C++, y C/C++ Extension Pack.
+        
+    PDF
 
     Atajos de teclado: Ir a File > Preferences > Keyboard Shortcuts y asignar:
 
@@ -35,3 +37,4 @@ sched.c
 mmu.c
 defines.h
 kernel.asm
+
