@@ -18,23 +18,36 @@
 #include "../keyboard_input.h"
 #include "../tasks.c"
 
-// Funciones auxiliares para el TP 2026
+// Funciones auxiliares 
 
-// extern bool        mmu_is_page_mapped(uint32_t cr3, vaddr_t virt);
-// extern pt_entry_t* mmu_get_pte(uint32_t cr3, vaddr_t virt);
-// extern paddr_t     virt_to_phy(uint32_t cr3, vaddr_t virt);
-// extern paddr_t     garantizar_y_limpiar_pagina(uint32_t cr3, vaddr_t virt);
-// extern void*       traducir_puntero_tarea(vaddr_t virt_tarea, int8_t task_id_tarea);
-// extern void        liberar_puntero_tarea(void);
-// extern int8_t      create_kernel_task(void (*funcion)(void));
-// extern void        copiar_pagina_entre_tareas(uint32_t cr3_src, vaddr_t va_src, uint32_t cr3_dst, vaddr_t va_dst);
-// extern paddr_t     mapear_compartida(uint32_t cr3_a, vaddr_t va_a, uint32_t attrs_a, uint32_t cr3_b, vaddr_t va_b, uint32_t attrs_b);
-// extern void        cola_init(cola_t* c);
-// extern bool        cola_vacia(cola_t* c);
-// extern bool        encolar(cola_t* c, int8_t id);
-// extern int8_t      desencolar(cola_t* c);
-// extern void        reiniciar_contexto_tarea(int8_t task_id);
-// extern void        desmapear_rango(uint32_t cr3, vaddr_t virt_inicio, uint32_t tam);
+// ---------------------------- Paginas ----------------------------
+extern paddr_t     virt_to_phy(uint32_t cr3, vaddr_t virt);                             // Traduce dirección virtual a física 
+extern bool        mmu_is_page_mapped(uint32_t cr3, vaddr_t virt);                      // Verifica si una dirección virtual está mapeada en un cr3 dado
+extern void        desmapear_rango(uint32_t cr3, vaddr_t virt_inicio, uint32_t tam);    // Desmapea un rango de paginas
+extern pt_entry_t* mmu_get_pte(uint32_t cr3, vaddr_t virt);                             // Devuelve un puntero a la Page Table Entry (PTE) de una dirección virtual
+extern paddr_t     garantizar_y_limpiar_pagina(uint32_t cr3, vaddr_t virt);             // Devuelve pagina fisica a la cual mapea virt
+
+// Realiza la copia de una pagina virtual a otra virtual entre dos tareas 
+extern void        copiar_pagina_entre_tareas(uint32_t cr3_src, vaddr_t va_src, uint32_t cr3_dst, vaddr_t va_dst);  
+// Memoria compartida entre dos tareas: pide una física nueva, la limpia y la mapea en las dos tareas, cada una con sus propios permisos
+extern paddr_t     mapear_compartida(uint32_t cr3_a, vaddr_t va_a, uint32_t attrs_a, uint32_t cr3_b, vaddr_t va_b, uint32_t attrs_b);
+// ------------------------------------------------------------------
+// ---------------------------- Tareas ----------------------------
+extern int8_t      create_kernel_task(void (*funcion)(void));                           // Crea una tarea de nivel 0 que ejecuta función y devuelve su id
+extern void        reiniciar_contexto_tarea(int8_t task_id);                            // Deja los registros de la tarea como al crearla
+extern void*       traducir_puntero_tarea(vaddr_t virt_tarea, int8_t task_id_tarea);    // Devuelve un puntero usable por el kernel a una virtual de otra tarea (NULL si no está mapeada)
+extern void        liberar_puntero_tarea(void);                                         // Deshace el mapeo temporal de traducir_puntero_tarea
+// ------------------------------------------------------------------
+// ---------------------------- Cola ----------------------------
+extern void        cola_init(cola_t* c);                // Inicializa la cola vacía
+extern bool        cola_vacia(cola_t* c);               // Verifica si la cola no tiene elementos
+extern bool        encolar(cola_t* c, int8_t id);       // Agrega un id al final (false si está llena)
+extern int8_t      desencolar(cola_t* c);               // Saca y devuelve el primer id (-1 si está vacía)
+// ------------------------------------------------------------------
+
+
+
+
 
 // Bit Accessed de una PTE (no está en defines.h)
 #define MMU_A (1 << 5)
@@ -43,7 +56,6 @@
 // copy_page ya usa 0xA00000 y 0xB00000, así que uso otra para no pisarlas.
 // Está fuera del identity mapping (> 0x3FFFFF) y no la usa ninguna tarea.
 #define TEMP_KERNEL_PAGE_VIRT 0xC00000
-
 
 /**
  * Verifica si una dirección virtual está actualmente mapeada (presente)
@@ -142,9 +154,6 @@ paddr_t garantizar_y_limpiar_pagina(uint32_t cr3, vaddr_t virt) {
     return nueva_pag;
 }
 
-
-// 0x400000 = 4 MB: el identity mapping cubre 0x000000 a 0x3FFFFF.
-
 /**
  * TEMPLATE de page_fault_handler para parciales: reemplaza al de mmu.c
  * (no pueden convivir los dos con el mismo nombre).
@@ -180,14 +189,6 @@ bool page_fault_handler(vaddr_t virt) {
     return false; // Acceso inválido
 }
 
-
-// =================================================================
-// FUNCIONES DEL TP VIEJO (TSS por hardware) ADAPTADAS AL TP 2026
-// En el TP 2026 no hay una TSS por tarea ni selectores en el scheduler:
-// todo el estado de la tarea (registros, cr3, sched_state) vive en tasks[id].
-// =================================================================
-
-
 /**
  * Reemplaza a traducir_puntero_tarea.
  * Antes devolvía la física como si fuera una virtual del kernel, asumiendo
@@ -215,7 +216,6 @@ void* traducir_puntero_tarea(vaddr_t virt_tarea, int8_t task_id_tarea) {
 void liberar_puntero_tarea(void) {
     mmu_unmap_page(rcr3(), TEMP_KERNEL_PAGE_VIRT);
 }
-
 
 /**
  * Reemplaza a tss_create_kernel_task (extra del cartucho: task_killer).
@@ -260,12 +260,6 @@ int8_t create_kernel_task(void (*funcion)(void)) {
     return task_id;
 }
 
-
-// =================================================================
-// PATRONES QUE APARECEN EN PARCIALES
-// =================================================================
-
-
 /**
  * Copia una página (4 KB) de una tarea a otra (patrón de la Fábrica).
  * Si alguna de las dos páginas no está mapeada, la crea limpia antes.
@@ -283,7 +277,6 @@ void copiar_pagina_entre_tareas(uint32_t cr3_src, vaddr_t va_src,
     // 2. Copiar (copy_page(dst, src), las dos físicas)
     copy_page(phy_dst, phy_src);
 }
-
 
 /**
  * Memoria compartida entre dos tareas (patrón de Parejas).
@@ -311,6 +304,56 @@ paddr_t mapear_compartida(uint32_t cr3_a, vaddr_t va_a, uint32_t attrs_a,
     return phy;
 }
 
+/**
+ * Deja los registros de tasks[id] como los carga create_task, para que la
+ * tarea arranque desde el principio la próxima vez que se la elija
+ * (patrón de la Fábrica: "restaurar la tarea a su estado inicial").
+ *
+ * NO toca cr3 ni sched_state: pausarla o habilitarla lo decide quien llama.
+ * NO desmapea páginas: si la tarea usó páginas nuevas, desmapearlas aparte
+ * con mmu_unmap_page(tasks[id].cr3, ...) o desmapear_rango.
+ *
+ * CUÁNDO: si se llama sobre current_task dentro de una syscall, tiene que ir
+ * DESPUÉS de save_current_task_context (si no, el save pisa lo reiniciado)
+ * y ANTES de sched_next_task / switch_to_usermode.
+ * Para una tarea de nivel 0, cambiar eip/esp por los de create_kernel_task.
+ */
+void reiniciar_contexto_tarea(int8_t task_id) {
+    task_t* t = &tasks[task_id];
+
+    t->eax = 0;
+    t->ebx = 0;
+    t->ecx = 0;
+    t->edx = 0;
+    t->esi = 0;
+    t->edi = 0;
+    t->esp = TASK_STACK_BASE;
+    t->ebp = TASK_STACK_BASE;
+    t->eip = TASK_CODE_VIRTUAL;
+    t->eflags = EFLAGS_IF;
+}
+
+/**
+ * Desmapea todas las páginas mapeadas del rango [virt_inicio, virt_inicio + tam)
+ * en el cr3 dado. Las que nunca se mapearon se saltean (patrón de Malloco:
+ * free de una reserva con lazy allocation, donde solo se mapearon las páginas
+ * que la tarea llegó a tocar).
+ * mmu_unmap_page ya hace tlbflush. La física no se libera (el TP no tiene free
+ * de páginas físicas).
+ */
+void desmapear_rango(uint32_t cr3, vaddr_t virt_inicio, uint32_t tam) {
+
+    vaddr_t inicio = virt_inicio & ~0xFFF;                  // primera página del rango
+    vaddr_t fin    = virt_inicio + tam;                     // primer byte fuera del rango
+
+    for (vaddr_t pagina = inicio; pagina < fin; pagina += PAGE_SIZE) {
+        if (mmu_is_page_mapped(cr3, pagina)) {
+            mmu_unmap_page(cr3, pagina);
+        }
+    }
+}
+
+// 0x400000 = 4 MB: el identity mapping cubre 0x000000 a 0x3FFFFF.
 
 /**
  * Cola circular de ids de tarea (patrón de OrgaStation y Fábrica):
@@ -352,55 +395,4 @@ int8_t desencolar(cola_t* c) {
     c->inicio = (c->inicio + 1) % MAX_TASKS;
     c->cantidad--;
     return id;
-}
-
-
-/**
- * Deja los registros de tasks[id] como los carga create_task, para que la
- * tarea arranque desde el principio la próxima vez que se la elija
- * (patrón de la Fábrica: "restaurar la tarea a su estado inicial").
- *
- * NO toca cr3 ni sched_state: pausarla o habilitarla lo decide quien llama.
- * NO desmapea páginas: si la tarea usó páginas nuevas, desmapearlas aparte
- * con mmu_unmap_page(tasks[id].cr3, ...) o desmapear_rango.
- *
- * CUÁNDO: si se llama sobre current_task dentro de una syscall, tiene que ir
- * DESPUÉS de save_current_task_context (si no, el save pisa lo reiniciado)
- * y ANTES de sched_next_task / switch_to_usermode.
- * Para una tarea de nivel 0, cambiar eip/esp por los de create_kernel_task.
- */
-void reiniciar_contexto_tarea(int8_t task_id) {
-    task_t* t = &tasks[task_id];
-
-    t->eax = 0;
-    t->ebx = 0;
-    t->ecx = 0;
-    t->edx = 0;
-    t->esi = 0;
-    t->edi = 0;
-    t->esp = TASK_STACK_BASE;
-    t->ebp = TASK_STACK_BASE;
-    t->eip = TASK_CODE_VIRTUAL;
-    t->eflags = EFLAGS_IF;
-}
-
-
-/**
- * Desmapea todas las páginas mapeadas del rango [virt_inicio, virt_inicio + tam)
- * en el cr3 dado. Las que nunca se mapearon se saltean (patrón de Malloco:
- * free de una reserva con lazy allocation, donde solo se mapearon las páginas
- * que la tarea llegó a tocar).
- * mmu_unmap_page ya hace tlbflush. La física no se libera (el TP no tiene free
- * de páginas físicas).
- */
-void desmapear_rango(uint32_t cr3, vaddr_t virt_inicio, uint32_t tam) {
-
-    vaddr_t inicio = virt_inicio & ~0xFFF;                  // primera página del rango
-    vaddr_t fin    = virt_inicio + tam;                     // primer byte fuera del rango
-
-    for (vaddr_t pagina = inicio; pagina < fin; pagina += PAGE_SIZE) {
-        if (mmu_is_page_mapped(cr3, pagina)) {
-            mmu_unmap_page(cr3, pagina);
-        }
-    }
 }
