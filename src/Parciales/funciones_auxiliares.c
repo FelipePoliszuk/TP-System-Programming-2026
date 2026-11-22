@@ -410,8 +410,6 @@ void liberar_puntero_tarea(void) {
 
 // ============================ Cola =============================
 
-// 0x400000 = 4 MB: el identity mapping cubre 0x000000 a 0x3FFFFF.
-
 /**
  * Cola circular de ids de tarea (patrón de OrgaStation y Fábrica):
  * tareas que esperan un recurso. Se declara global, por ejemplo:
@@ -453,3 +451,5 @@ int8_t desencolar(cola_t* c) {
     c->cantidad--;
     return id;
 }
+
+// 0x400000 = 4 MB: el identity mapping cubre 0x000000 a 0x3FFFFF.
