@@ -98,6 +98,14 @@ bool mmu_is_page_mapped(uint32_t cr3, vaddr_t virt) {
   return true; // ¡La página está mapeada!
 }
 
+// Mapea [virt_inicio, virt_inicio+tam) a [fis_inicio, fis_inicio+tam) en cr3.
+// virt_inicio y fis_inicio alineadas a página; tam múltiplo de 4 KiB.
+void mapear_rango(uint32_t cr3, vaddr_t virt_inicio, paddr_t fis_inicio, uint32_t tam, uint32_t attr) {
+    for (uint32_t off = 0; off < tam; off += PAGE_SIZE) {
+        mmu_map_page(cr3, virt_inicio + off, fis_inicio + off, attr);
+    }
+}
+
 /**
  * Desmapea todas las páginas mapeadas del rango [virt_inicio, virt_inicio + tam)
  * en el cr3 dado. Las que nunca se mapearon se saltean (patrón de Malloco:
