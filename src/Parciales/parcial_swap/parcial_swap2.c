@@ -38,28 +38,28 @@ void idt_init() {
 // Luego debemos implementar la rutina de atención en el archivo isr.asm. Esta será de tipo bloqueante por lo que
 // plantea la consigna, es decir, luego de su llamado, si la tarea no realiza el intercambio, se pausa.
 
-// ;; Rutina de atención de swap
-// ;; -------------------------------------------------------------------------- ;;
-// global _isr_90
-// _isr_90:
+  // ;; Rutina de atención de swap
+  // ;; -------------------------------------------------------------------------- ;;
+  // global _isr_90
+  // _isr_90:
 
-//     call save_current_task_context    ; Guardo el contexto de la tarea que la llamó
+  //     call save_current_task_context    ; Guardo el contexto de la tarea que la llamó
 
-// ;Asumo que el parametro llega por ebx
-//     push ebx                          ; ebx = id
+  // ;Asumo que el parametro llega por ebx
+  //     push ebx                          ; ebx = id
 
-//     call swap_handler                 ; llamo al handler de swap en C
+  //     call swap_handler                 ; llamo al handler de swap en C
 
-//     add esp, 4                        ; saco el parametro de la pila
+  //     add esp, 4                        ; saco el parametro de la pila
 
-//     test al, al
-//     jz .salto
+  //     test al, al
+  //     jz .salto
 
-//     jmp switch_to_usermode           ; Vuelvo a la misma tarea
+  //     jmp switch_to_usermode           ; Vuelvo a la misma tarea
 
-//  .salto:
-//     call sched_next_task             ; elige la próxima tarea (actualiza current_task)
-//     jmp switch_to_usermode           ; carga su CR3 y contexto y hace iret; no vuelve acá
+  //  .salto:
+  //     call sched_next_task             ; elige la próxima tarea (actualiza current_task)
+  //     jmp switch_to_usermode           ; carga su CR3 y contexto y hace iret; no vuelve acá
 
 // Para implementar este ejercicio necesito agregar dentro del struct task_t
 // un campo para llevar registro de con quien quiere swapear cada tarea.
