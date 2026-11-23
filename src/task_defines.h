@@ -74,6 +74,11 @@ typedef struct {
 
 	bool disponible;
 	bool recurso_listo;
+
+
+	// Agrego campos para el parcial swap
+	task_id_t quiere_swapear_con;
+	bool pedido_now;                        // true = la intención vino de swap_now (dura una ronda)
 	
 } task_t;
 
