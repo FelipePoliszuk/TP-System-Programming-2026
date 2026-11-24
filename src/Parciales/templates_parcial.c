@@ -165,6 +165,9 @@ void idt_init() {
 //     jmp switch_to_usermode           ; carga su CR3 y contexto y hace iret; no vuelve acá
 
 
+
+
+
 // 6) PAGE FAULT con rama false que NO cuelga el sistema
 //    El procesador pushea un ERROR CODE: hay que sacarlo antes del iret.
 //    El EIP guardado apunta a la instrucción que falló: con true se reejecuta.

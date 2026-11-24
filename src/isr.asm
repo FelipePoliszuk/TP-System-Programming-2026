@@ -178,7 +178,6 @@ _isr32:
 
     call save_current_task_context
     
-    pushad
     ; 1. Le decimos al PIC que vamos a atender la interrupción
 
     call pic_finish1
@@ -189,7 +188,6 @@ _isr32:
     
     ; 3. (Parte 4: Tareas) Realizamos el cambio de tareas en caso de ser necesario
     call sched_next_task
-
 
     .fin:
     ; 3. Actualizamos las estructuras compartidas ante el tick del reloj
